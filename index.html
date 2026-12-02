@@ -385,7 +385,7 @@ const mapName = m => m==='Dust2' ? 'Dust 2' : m;
    Names must match exactly: Dust2, Mirage, Inferno, Nuke, Cache, Anubis, Ancient.
    Any map without an image keeps the built-in drawing below. */
 const USER_IMG = {maps:{}, icons:{}};
-function probe(url){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(url); i.onerror=()=>r(null); i.src=url; }); }
+function probe(url){ return new Promise(r=>{ const i=new Image(); const t=setTimeout(()=>r(null),8000); i.onload=()=>{clearTimeout(t);r(url)}; i.onerror=()=>{clearTimeout(t);r(null)}; i.src=url; }); }
 // accepts e.g. Dust2.jpg, Dust 2.jpg, dust2.png, Dust_2.JPG, Dust II.jpeg …
 function nameVariants(m){
   const base = [m, mapName(m)];
@@ -394,13 +394,15 @@ function nameVariants(m){
   base.forEach(b=>[b, b.toLowerCase(), b.toUpperCase()].forEach(v=>out.add(v)));
   return [...out];
 }
+function rankCand(u){ const lowerExt = /\.(jpg|png|jpeg|webp)$/.test(u) ? 0 : 1; const exact = CFG.maps.some(m=>u.includes('/'+m+'.')) ? 0 : 2; return exact + lowerExt; }
 async function findUserImages(){
   const exts = ['jpg','png','jpeg','webp','JPG','PNG','JPEG','WEBP'];
   await Promise.all(CFG.maps.flatMap(m=>['maps','icons'].map(async dir=>{
+    // one request at a time per map, most likely names first (exact name, lowercase ext)
     const cands = [];
     nameVariants(m).forEach(n=>exts.forEach(e=>cands.push(`${dir}/${encodeURIComponent(n)}.${e}`)));
-    const hits = await Promise.all(cands.map(probe));      // check all at once, keep the first that exists
-    const u = hits.find(Boolean); if (u) USER_IMG[dir][m] = u;
+    cands.sort((x,y)=>rankCand(x)-rankCand(y));
+    for (const c of cands){ const u = await probe(c); if (u){ USER_IMG[dir][m] = u; return; } }
   })));
 }
 /* ===== Built-in artwork (drawn in code) ===== */
