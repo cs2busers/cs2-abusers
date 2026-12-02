@@ -54,7 +54,10 @@
   .map:active{transform:scale(.97)}
   .map.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,122,26,.25)}
   .map::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.55))}
-  .map b{position:relative;z-index:1}
+  .map b{position:relative;z-index:3;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .map .art{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+  .map .photo{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1}
+  .map::after{z-index:2}
   .map:last-child:nth-child(odd){grid-column:span 2}
 
   /* score */
@@ -67,6 +70,10 @@
   .sb:active{background:var(--line)}
   .result{margin:14px auto 0;display:table;padding:8px 16px;border-radius:999px;font-weight:900;letter-spacing:2px;font-size:14px}
   .quick{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
+  .score.dim{opacity:.25;pointer-events:none}
+  .result.N{background:var(--card2);color:var(--mute)}
+  .N{background:var(--card2);color:var(--mute)}
   .chip{padding:8px 12px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--mute)}
 
   /* banned counter */
@@ -226,7 +233,9 @@
       <div class="quick">
         <button class="chip" data-quick="13">We hit 13</button>
         <button class="chip" data-quick="t13">They hit 13</button>
+        <button class="chip" id="noScoreBtn" data-noscore="1">Score unknown</button>
       </div>
+      <div id="noScoreNote" style="display:none;text-align:center;color:var(--mute);font-size:13px;margin-top:10px">Backlog game — won't count toward win rate.</div>
     </div>
     <div class="nav"><button class="btn sec" data-go="1">Back</button><button class="btn pri" data-go="3">Next</button></div>
   </div>
@@ -267,7 +276,7 @@
 <section class="view" id="view-stats">
   <h2 id="statsTitle">Stats</h2>
   <div class="kpis" id="kpis"></div>
-  <div class="radar-wrap"><svg class="radar" id="radar" viewBox="0 0 360 360"></svg></div>
+  <div class="radar-wrap"><svg class="radar" id="radar" viewBox="0 -4 360 384"></svg></div>
   <div class="card maptable" id="maptable"></div>
   <div class="toggles">
     <div class="seg" id="segMetric">
@@ -311,6 +320,73 @@ const MAP_COLORS = {
   Cache:['#4b5d6e','#9fb3c4'], Anubis:['#b0812f','#e8c26a'], Ancient:['#2f6b3a','#7fb36a']
 };
 const mapName = m => m==='Dust2' ? 'Dust 2' : m;
+
+/* ===== Your own images (optional) =====
+   Upload to GitHub:
+     maps/Dust2.jpg  (or .png)  → map button picture
+     icons/Dust2.png (or .jpg)  → radar badge icon
+   Names must match exactly: Dust2, Mirage, Inferno, Nuke, Cache, Anubis, Ancient.
+   Any map without an image keeps the built-in drawing below. */
+const USER_IMG = {maps:{}, icons:{}};
+function probe(url){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(url); i.onerror=()=>r(null); i.src=url; }); }
+async function findUserImages(){
+  await Promise.all(CFG.maps.flatMap(m=>['maps','icons'].map(async dir=>{
+    const exts = dir==='maps' ? ['jpg','png','jpeg','webp'] : ['png','jpg','jpeg','webp'];
+    for (const e of exts){ const u = await probe(`${dir}/${m}.${e}`); if (u){ USER_IMG[dir][m]=u; return; } }
+  })));
+}
+/* ===== Built-in artwork (drawn in code) ===== */
+const MAP_ART = {
+  Dust2:`<defs><linearGradient id="sk-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c77e"/><stop offset="1" stop-color="#e59a4f"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-d)"/><circle cx="160" cy="26" r="13" fill="#fff4cf" opacity=".9"/>
+    <path d="M0 70 Q40 55 90 66 T200 60 V100 H0Z" fill="#d9a35e"/>
+    <path d="M100 30 H175 V100 H100Z" fill="#c58a4a"/><path d="M122 100 V62 Q137 44 152 62 V100Z" fill="#7a4e26"/>
+    <rect x="100" y="26" width="75" height="6" fill="#b47a3e"/><path d="M0 82 Q60 72 120 84 T200 80 V100 H0Z" fill="#b98546"/>`,
+  Mirage:`<defs><linearGradient id="sk-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b26b"/><stop offset="1" stop-color="#c8743c"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-m)"/>
+    <path d="M85 100 V58 H155 V100Z" fill="#8a5330"/><path d="M95 58 Q120 22 145 58Z" fill="#9c6038"/><rect x="118" y="22" width="4" height="10" fill="#9c6038"/>
+    <rect x="160" y="30" width="12" height="70" fill="#7d4a2a"/><path d="M158 30 L166 18 L174 30Z" fill="#7d4a2a"/>
+    <path d="M40 100 Q44 70 38 48" stroke="#4d2e18" stroke-width="4" fill="none"/>
+    <path d="M38 48 Q20 44 12 54 M38 48 Q30 34 16 34 M38 48 Q48 32 62 36 M38 48 Q58 46 64 58" stroke="#4d2e18" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  Inferno:`<defs><linearGradient id="sk-i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a4b"/><stop offset="1" stop-color="#9e3a22"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-i)"/>
+    <rect x="128" y="18" width="16" height="82" fill="#5e2316"/><path d="M124 18 L136 4 L148 18Z" fill="#5e2316"/><rect x="132" y="26" width="8" height="10" fill="#f08a4b" opacity=".6"/>
+    <path d="M60 100 V64 L82 50 L104 64 V100Z" fill="#7a2c1b"/><path d="M95 100 V72 L120 58 L150 72 V100Z" fill="#6a2617"/><path d="M140 100 V70 L165 56 L200 70 V100Z" fill="#7a2c1b"/>
+    <path d="M22 100 Q16 70 26 38 Q36 70 30 100Z" fill="#3e1a10"/><path d="M42 100 Q37 76 45 54 Q53 76 48 100Z" fill="#3e1a10"/>`,
+  Nuke:`<defs><linearGradient id="sk-n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8cc4ec"/><stop offset="1" stop-color="#3f78a8"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-n)"/>
+    <ellipse cx="88" cy="18" rx="22" ry="9" fill="#fff" opacity=".55"/><ellipse cx="150" cy="24" rx="18" ry="7" fill="#fff" opacity=".45"/>
+    <path d="M70 100 Q78 62 72 28 H104 Q98 62 106 100Z" fill="#d8e3ec"/><path d="M134 100 Q140 70 136 36 H162 Q158 70 164 100Z" fill="#c4d2de"/>
+    <path d="M0 86 H200 V100 H0Z" fill="#2c4f6e"/><path d="M0 84 H200" stroke="#9fb3c4" stroke-width="1.5" stroke-dasharray="3 3"/>`,
+  Cache:`<defs><linearGradient id="sk-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b9c8"/><stop offset="1" stop-color="#55687a"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-c)"/>
+    <path d="M150 100 V20 M150 20 H196 M150 28 L190 20 M186 20 V38" stroke="#2f3d4a" stroke-width="3" fill="none"/>
+    <path d="M70 100 V54 H140 V100Z" fill="#3e4f5f"/><path d="M70 54 L105 40 L140 54Z" fill="#344453"/>
+    <rect x="18" y="72" width="26" height="28" fill="#6d5a3c"/><rect x="44" y="80" width="20" height="20" fill="#7d6845"/><rect x="26" y="52" width="20" height="20" fill="#7d6845"/>
+    <path d="M18 72 L44 100 M44 72 L18 100" stroke="#4e402a" stroke-width="2"/>`,
+  Anubis:`<defs><linearGradient id="sk-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d58c"/><stop offset="1" stop-color="#c49a45"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-a)"/>
+    <path d="M110 80 L150 30 L190 80Z" fill="#b5893c"/><path d="M150 30 L190 80 H150Z" fill="#9e7631"/>
+    <rect x="20" y="34" width="12" height="56" fill="#8f6a2c"/><rect x="48" y="34" width="12" height="56" fill="#8f6a2c"/><rect x="76" y="34" width="12" height="56" fill="#8f6a2c"/>
+    <rect x="14" y="28" width="80" height="8" fill="#7d5c25"/>
+    <path d="M0 88 H200 V100 H0Z" fill="#3c8f9e"/><path d="M10 93 Q20 90 30 93 T50 93 M90 95 Q100 92 110 95 T130 95" stroke="#9fe0e6" stroke-width="1.5" fill="none"/>`,
+  Ancient:`<defs><linearGradient id="sk-an" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd18a"/><stop offset="1" stop-color="#3d7a45"/></linearGradient></defs>
+    <rect width="200" height="100" fill="url(#sk-an)"/>
+    <path d="M60 100 V86 H160 V100Z M72 86 V72 H148 V86Z M84 72 V58 H136 V72Z M96 58 V44 H124 V58Z" fill="#6b6b55"/>
+    <rect x="104" y="34" width="12" height="10" fill="#5a5a46"/>
+    <circle cx="20" cy="60" r="22" fill="#2f6b3a"/><circle cx="40" cy="74" r="18" fill="#285e33"/><circle cx="185" cy="64" r="24" fill="#2f6b3a"/><circle cx="168" cy="82" r="16" fill="#285e33"/>`
+};
+
+// radar badge icons (24×24, white) — simple original glyphs
+const MAP_ICON = {
+  Dust2:  '<path d="M4 20 V9 H20 V20 M9 20 V14 Q12 10 15 14 V20" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="17" cy="5" r="2" fill="#fff"/>',
+  Mirage: '<path d="M5 20 V13 H19 V20 M6 13 Q12 3 18 13" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 4 V2" stroke="#fff" stroke-width="2"/>',
+  Inferno:'<path d="M12 3 C15 8 18 10 18 14 A6 6 0 0 1 6 14 C6 11 8 9 9 7 C10 10 11 11 12 11 C12 8 11 6 12 3Z" fill="#fff"/>',
+  Nuke:   '<circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 12 L8.5 5.9 A7 7 0 0 1 15.5 5.9Z M12 12 L19 12 A7 7 0 0 1 15.5 18.1Z M12 12 L8.5 18.1 A7 7 0 0 1 5 12Z" fill="#fff"/>',
+  Cache:  '<rect x="4" y="6" width="16" height="13" fill="none" stroke="#fff" stroke-width="2"/><path d="M4 6 L20 19 M20 6 L4 19" stroke="#fff" stroke-width="1.6"/>',
+  Anubis: '<circle cx="12" cy="6.5" r="3.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 10 V21 M6 12.5 H18" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
+  Ancient:'<path d="M3 20 H21 M5 20 V16 H19 V20 M7 16 V12 H17 V16 M9 12 V8 H15 V12 M11 8 V5 H13 V8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
+};
 // fallback only — the real names + points come from the Sheet's Settings tab
 let CFG = {players:PLAYERS, maps:Object.keys(MAP_COLORS), season:'', cats:[
   {key:'fire',label:'Stepped in Fire',emoji:'🔥',pts:1,ban:true,max:4},
@@ -326,9 +402,9 @@ let S = freshState(true);
 
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function freshState(first, keep){
-  const s = {date: today(), map:null, our:0, their:0, banned:0, on:{}, c:{}};
+  const s = {date: today(), map:null, our:0, their:0, noScore:false, banned:0, on:{}, c:{}};
   PLAYERS.forEach(p=>{ s.on[p]=true; s.c[p]=blank(); });
-  if (keep){ s.date = keep.date; s.on = {...keep.on}; }   // keep date + squad for backlog logging
+  if (keep){ s.date = keep.date; s.on = {...keep.on}; s.noScore = keep.noScore; }   // keep date + squad for backlog logging
   return s;
 }
 function blank(){ const o={}; CFG.cats.forEach(c=>o[c.key]=0); return o; }
@@ -358,7 +434,8 @@ async function apiPost(body){
 function renderMaps(){
   $('maps').innerHTML = CFG.maps.map(m=>{
     const c = MAP_COLORS[m] || ['#333','#666'];
-    return `<button class="map ${S.map===m?'sel':''}" data-map="${esc(m)}" style="background:linear-gradient(135deg,${c[0]},${c[1]})"><b>${esc(mapName(m))}</b></button>`;
+    const art = MAP_ART[m] ? `<svg class="art" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice">${MAP_ART[m]}</svg>` : '';
+    return `<button class="map ${S.map===m?'sel':''}" data-map="${esc(m)}" style="background:linear-gradient(135deg,${c[0]},${c[1]})">${art}${USER_IMG.maps[m] ? `<span class="photo" style="background-image:url('${USER_IMG.maps[m]}')"></span>` : ''}<b>${esc(mapName(m))}</b></button>`;
   }).join('');
 }
 
@@ -366,7 +443,11 @@ function renderMaps(){
 function renderScore(){
   $('our').value = S.our; $('their').value = S.their;
   const r = $('result');
-  if (S.our>S.their){ r.textContent='WIN'; r.className='result W'; }
+  document.querySelector('.score').classList.toggle('dim', S.noScore);
+  $('noScoreBtn').classList.toggle('on', S.noScore);
+  $('noScoreNote').style.display = S.noScore ? 'block' : 'none';
+  if (S.noScore){ r.textContent='NO SCORE'; r.className='result N'; }
+  else if (S.our>S.their){ r.textContent='WIN'; r.className='result W'; }
   else if (S.our<S.their){ r.textContent='LOSS'; r.className='result L'; }
   else { r.textContent='DRAW'; r.className='result D'; }
   $('s2title').textContent = 'Final score — ' + mapName(S.map||'');
@@ -436,11 +517,11 @@ let bump = null;
 
 /* ================= STEP 4 ================= */
 function renderReview(){
-  const act = active(), res = S.our>S.their?'W':S.our<S.their?'L':'D';
+  const act = active(), res = S.noScore?'N':S.our>S.their?'W':S.our<S.their?'L':'D';
   const [y,m,d] = S.date.split('-');
   let h = `<div class="line"><span>Date</span><b>${d}/${m}/${y}</b></div>
     <div class="line"><span>Map</span><b>${esc(mapName(S.map))}</b></div>
-    <div class="line"><span>Score</span><b><span class="res ${res}">${res==='W'?'WIN':res==='L'?'LOSS':'DRAW'}</span> &nbsp;${S.our} : ${S.their}</b></div>
+    <div class="line"><span>Score</span><b>${res==='N'?'<span class="res N">NO SCORE</span>':`<span class="res ${res}">${res==='W'?'WIN':res==='L'?'LOSS':'DRAW'}</span> &nbsp;${S.our} : ${S.their}`}</b></div>
     <div class="line"><span>Banned</span><b>${S.banned} / ${bannable()}</b></div>`;
   act.forEach(p=>{
     const pts=ptsFor(p);
@@ -455,7 +536,7 @@ async function save(){
   const btn=$('saveBtn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span> Saving';
   const credits = {}; active().forEach(p=>credits[p]=S.c[p]);
   try{
-    const r = await apiPost({action:'logMatch', match:{date:S.date, map:S.map, our:S.our, their:S.their,
+    const r = await apiPost({action:'logMatch', match:{date:S.date, map:S.map, our:S.our, their:S.their, noScore:S.noScore,
       players:active(), banned:S.banned, credits}});
     if (!r.ok) throw new Error(r.error||'Save failed');
     toast(`✅ Match #${r.id} saved`); haptic();
@@ -493,7 +574,7 @@ async function loadHistory(){
       const chips = m.credits.map(c=>`<span class="pchip">${esc(c.player)} <span class="pts ${c.points<0?'neg':''}">${fmtPts(c.points)}</span></span>`).join('');
       return `<div class="match">
         <div class="top"><div><div class="mp">${esc(mapName(m.map))}</div><div class="dt">#${m.id} · ${d}/${mo}/${y} · logged by ${esc(m.by)}</div></div>
-          <span class="res ${m.result}">${m.our} : ${m.their}</span></div>
+          <span class="res ${m.result==='-'?'N':m.result}">${m.result==='-'?'no score':m.our+' : '+m.their}</span></div>
         <div class="meta">☠ ${m.banned}/${m.bannable} banned · ${esc(m.players.join(', '))}</div>
         <div class="pchips">${chips}</div>
         <button class="del" data-del="${m.id}">Delete</button>
@@ -521,18 +602,20 @@ async function getMatches(){
 // individual: only games they played; their ban rate = their ban credits ÷ randoms faced
 function computeStats(){
   const who = VIEW.who, banKeys = CFG.cats.filter(k=>k.ban).map(k=>k.key);
-  const per = {}; CFG.maps.forEach(m=>per[m]={games:0,w:0,l:0,d:0,faced:0,banned:0});
-  const tot = {games:0,w:0,l:0,d:0,faced:0,banned:0,points:0};
+  const blankS = ()=>({games:0,scored:0,w:0,l:0,d:0,faced:0,banned:0});
+  const per = {}; CFG.maps.forEach(m=>per[m]=blankS());
+  const tot = Object.assign(blankS(),{points:0});
   (MATCHES||[]).forEach(m=>{
     if (who!=='all' && m.players.indexOf(who)===-1) return;
-    const x = per[m.map] || (per[m.map]={games:0,w:0,l:0,d:0,faced:0,banned:0});
+    const x = per[m.map] || (per[m.map]=blankS());
     let banned = m.banned;
     if (who!=='all'){
       const c = m.credits.find(c=>c.player===who) || {};
       banned = banKeys.reduce((a,k)=>a+(c[k]||0),0);
       tot.points += c.points||0;
     }
-    [x,tot].forEach(o=>{ o.games++; o[m.result==='W'?'w':m.result==='L'?'l':'d']++; o.faced+=m.bannable; o.banned+=banned; });
+    const scored = m.result==='W'||m.result==='L'||m.result==='D';
+    [x,tot].forEach(o=>{ o.games++; o.faced+=m.bannable; o.banned+=banned; if (scored){ o.scored++; o[m.result.toLowerCase()]++; } });
   });
   return {per, tot};
 }
@@ -545,26 +628,27 @@ function renderStats(){
 
   $('kpis').innerHTML = [
     [tot.games, 'GAMES'],
-    [pct(tot.w,tot.games)+'%', `WIN RATE · ${tot.w}-${tot.l}${tot.d?'-'+tot.d:''}`],
+    [tot.scored ? pct(tot.w,tot.scored)+'%' : '—', `WIN RATE · ${tot.w}-${tot.l}${tot.d?'-'+tot.d:''}`],
     VIEW.who==='all' ? [pct(tot.banned,tot.faced)+'%', `BAN RATE · ${tot.banned}/${tot.faced}`]
                      : [fmtPts(tot.points), `POINTS · ${pct(tot.banned,tot.faced)}% BAN`]
   ].map(([v,k])=>`<div class="kpi"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
-  const target = CFG.maps.map(m=>{ const x=per[m]; return win ? pct(x.w,x.games) : pct(x.banned,x.faced); });
-  animateRadar(target, win ? '#e8413a' : '#ff7a1a', per);
+  const target = CFG.maps.map(m=>{ const x=per[m]; return win ? pct(x.w,x.scored) : pct(x.banned,x.faced); });
+  const has = m => win ? per[m].scored > 0 : per[m].games > 0;
+  animateRadar(target, win ? '#e8413a' : '#ff7a1a', per, has);
 
   $('maptable').innerHTML = CFG.maps.map((m,i)=>{
     const x=per[m], v=target[i], col = win ? '#e8413a' : '#ff7a1a';
-    const sub = !x.games ? 'no games yet' : win ? `${x.w}W ${x.l}L${x.d?' '+x.d+'D':''} · ${x.games} game${x.games>1?'s':''}`
+    const sub = !x.games ? 'no games yet' : win ? (x.scored ? `${x.w}W ${x.l}L${x.d?' '+x.d+'D':''} · ${x.scored} scored` : `${x.games} game${x.games>1?'s':''}, no scores`)
                                                : `${x.banned}/${x.faced} randoms · ${x.games} game${x.games>1?'s':''}`;
     return `<div class="line"><div style="flex:1"><b>${esc(mapName(m))}</b> <span style="color:var(--mute);font-size:12px">${sub}</span>
-      <div class="bar"><i style="width:${v}%;background:${col}"></i></div></div><b style="width:52px;text-align:right">${x.games?v+'%':'—'}</b></div>`;
+      <div class="bar"><i style="width:${v}%;background:${col}"></i></div></div><b style="width:52px;text-align:right">${has(m)?v+'%':'—'}</b></div>`;
   }).join('');
 }
 
 function radarPt(i, n, r){ const a = -Math.PI/2 + i*2*Math.PI/n; return [180 + r*Math.cos(a), 180 + r*Math.sin(a)]; }
 
-function drawRadar(vals, color, per){
+function drawRadar(vals, color, per, has){
   const n = CFG.maps.length, R = 118;
   let g = '';
   [0.2,0.4,0.6,0.8,1].forEach(f=>{
@@ -579,19 +663,21 @@ function drawRadar(vals, color, per){
     const label = mapName(m).toUpperCase(), short = label.replace(' ','').slice(0,3);
     g += `<defs><linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
       <circle cx="${x}" cy="${y}" r="19" fill="url(#g${i})" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/>
-      <text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${short}</text>
-      <text x="${x}" y="${y+32}" text-anchor="middle" font-size="10" font-weight="800" fill="#cfd6e2">${x0&&x0.games?Math.round(vals[i])+'%':'—'}</text>`;
+      ${USER_IMG.icons[m] ? `<clipPath id="cp${i}"><circle cx="${x}" cy="${y}" r="18"/></clipPath><image href="${USER_IMG.icons[m]}" x="${x-18}" y="${y-18}" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp${i})"/>`
+        : MAP_ICON[m] ? `<g transform="translate(${x-11},${y-11}) scale(0.92)">${MAP_ICON[m]}</g>` : `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${short}</text>`}
+      <text x="${x}" y="${y+33}" text-anchor="middle" font-size="9" font-weight="800" fill="#cfd6e2">${esc(mapName(m))}</text>
+      <text x="${x}" y="${y+44}" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">${has&&has(m)?Math.round(vals[i])+'%':'—'}</text>`;
   });
   $('radar').innerHTML = g;
 }
 
-function animateRadar(target, color, per){
+function animateRadar(target, color, per, has){
   const from = radarVals || target.map(()=>0), t0 = performance.now(), dur = 550;
   const ease = t => 1 - Math.pow(1-t, 3);
   (function frame(now){
     const k = ease(Math.min(1, (now - t0)/dur));
     const cur = target.map((v,i)=>from[i] + (v-from[i])*k);
-    drawRadar(cur, color, per);
+    drawRadar(cur, color, per, has);
     if (k < 1) requestAnimationFrame(frame); else radarVals = target;
   })(t0);
 }
@@ -615,6 +701,7 @@ document.addEventListener('click', async e=>{
   if (ds.map){ S.map=ds.map; renderMaps(); haptic(); setTimeout(()=>go(2),150); return; }
   if (ds.go){ go(+ds.go); return; }
   if (ds.adj){ const [k,d]=ds.adj.split(':'); S[k]=Math.max(0,Math.min(99,S[k]+(+d))); renderScore(); return; }
+  if (ds.noscore){ S.noScore=!S.noScore; haptic(); renderScore(); return; }
   if (ds.quick){ if (ds.quick==='13'){ S.our=13; if (S.their>=13) S.their=0; } else { S.their=13; if (S.our>=13) S.our=0; } renderScore(); return; }
   if (ds.toggle){ S.on[ds.toggle]=!S.on[ds.toggle]; haptic(); renderSquad(); return; }
   if (ds.ban){ S.banned=Math.max(0,Math.min(bannable(),S.banned+(+ds.ban))); haptic(); renderSquad(); return; }
@@ -675,6 +762,7 @@ $('meLine').addEventListener('click', showLogin);
   try{
     const r = await apiGet({action:'config'});
     if (r.ok && r.cats){ CFG = r; S = freshState(true); $('seasonBadge').textContent = (r.season||'') + ' SEASON'; renderAll(); }
+    findUserImages().then(()=>{ renderMaps(); if (radarVals) renderStats(); });
   }catch(e){ $('seasonBadge').textContent='OFFLINE'; }
   if (!ME || !PASS) showLogin(); else $('meLine').textContent = 'Logged in as ' + ME + ' · switch';
 })();
