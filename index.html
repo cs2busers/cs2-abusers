@@ -139,6 +139,7 @@
   .pchips{display:flex;flex-wrap:wrap;gap:6px}
   .pchip{font-size:12px;font-weight:700;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px 9px}
   .del{font-size:12px;color:var(--loss);font-weight:700;margin-top:10px}
+  #history{padding-bottom:40px}
   .empty{text-align:center;color:var(--mute);padding:40px 0}
 
   /* stats */
@@ -640,8 +641,9 @@ async function loadHistory(){
     historyStale = false;
     if (!r.matches.length){ $('history').innerHTML='<div class="empty">No matches yet this season.<br>Go log one ➕</div>'; return; }
     MATCHES = r.matches; matchesStale = false;
-    $('history').innerHTML = `<div style="color:var(--mute);font-size:12px;margin:-4px 0 10px">${r.matches.length} matches · newest date played first</div>` + r.matches.map(m=>{
-      const [y,mo,d]=m.date.split('-');
+    $('history').innerHTML = `<div style="color:var(--mute);font-size:12px;margin:-4px 0 10px">${r.matches.length} matches · most recently logged first</div>` + r.matches.slice().sort((a,b)=>b.id-a.id).map(m=>{
+     try{
+      const [y,mo,d]=String(m.date).split('-');
       const chips = m.credits.map(c=>`<span class="pchip">${esc(c.player)} <span class="pts ${c.points<0?'neg':''}">${fmtPts(c.points)}</span></span>`).join('');
       return `<div class="match">
         <div class="top"><div><div class="mp">${esc(mapName(m.map))}</div><div class="dt">#${m.id} · ${d}/${mo}/${y} · logged by ${esc(m.by)}</div></div>
@@ -650,6 +652,11 @@ async function loadHistory(){
         <div class="pchips">${chips}</div>
         <button class="del" data-del="${m.id}">Delete</button>
       </div>`;
+     }catch(err){
+      // never let one odd row hide the rest
+      return `<div class="match"><div class="mp">Match #${m.id}</div><div class="meta">Couldn't display this one (${esc(err.message)})</div>
+        <button class="del" data-del="${m.id}">Delete</button></div>`;
+     }
     }).join('');
   }catch(e){
     $('history').innerHTML = `<div class="empty">Couldn't load: ${esc(e.message)}</div>`;
