@@ -491,7 +491,7 @@ function haptic(){ if (navigator.vibrate) navigator.vibrate(10); }
 
 /* ================= API ================= */
 async function apiGet(params){
-  const r = await fetch(API_URL + '?' + new URLSearchParams(params));
+  const r = await fetch(API_URL + '?' + new URLSearchParams(Object.assign({_:Date.now()}, params)), {cache:'no-store'});
   return r.json();
 }
 async function apiPost(body){
@@ -632,14 +632,15 @@ function renderAll(){ $('date').value=S.date; renderMaps(); renderScore(); rende
 /* ================= HISTORY ================= */
 let historyStale = true;
 async function loadHistory(){
-  $('histTitle').textContent = 'Match history — ' + (CFG.season||'');
+  $('histTitle').innerHTML = 'Match history — ' + esc(CFG.season||'') + ' <button class="chip" id="refreshHist" style="float:right;margin-top:-6px">↻ Refresh</button>';
   $('history').innerHTML = '<div class="empty">Loading…</div>';
   try{
     const r = await apiGet({action:'matches', season:CFG.season});
     if (!r.ok) throw new Error(r.error);
     historyStale = false;
     if (!r.matches.length){ $('history').innerHTML='<div class="empty">No matches yet this season.<br>Go log one ➕</div>'; return; }
-    $('history').innerHTML = r.matches.map(m=>{
+    MATCHES = r.matches; matchesStale = false;
+    $('history').innerHTML = `<div style="color:var(--mute);font-size:12px;margin:-4px 0 10px">${r.matches.length} matches · newest date played first</div>` + r.matches.map(m=>{
       const [y,mo,d]=m.date.split('-');
       const chips = m.credits.map(c=>`<span class="pchip">${esc(c.player)} <span class="pts ${c.points<0?'neg':''}">${fmtPts(c.points)}</span></span>`).join('');
       return `<div class="match">
@@ -852,13 +853,15 @@ document.addEventListener('click', async e=>{
   if (ds.tab){
     document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x===t));
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('show', v.id==='view-'+ds.tab));
-    if (ds.tab==='history' && historyStale) loadHistory();
+    matchesStale = true; historyStale = true;   // always pull the latest — others may have logged games
+    if (ds.tab==='history') loadHistory();
     if (ds.tab==='stats') loadStats();
     if (ds.tab==='lb') loadLeaderboard();
     return;
   }
   if (ds.metric){ VIEW.metric=ds.metric; document.querySelectorAll('#segMetric button').forEach(b=>b.classList.toggle('on',b===t)); haptic(); renderStats(); return; }
   if (ds.who){ VIEW.who=ds.who; renderWhoSeg(); haptic(); renderStats(); return; }
+  if (t.id==='refreshHist'){ loadHistory(); return; }
   if (ds.del){
     if (!confirm('Delete match #'+ds.del+'? (It\'s kept in the Sheet as VOID.)')) return;
     t.textContent='Deleting…';
@@ -874,6 +877,13 @@ document.addEventListener('click', async e=>{
 }));
 $('date').addEventListener('change', e=>{ S.date = e.target.value || today(); });
 $('saveBtn').addEventListener('click', save);
+
+document.addEventListener('visibilitychange', ()=>{
+  if (document.visibilityState!=='visible') return;
+  matchesStale = true; historyStale = true;
+  const on = document.querySelector('.tab.on'); const t = on && on.dataset.tab;
+  if (t==='history') loadHistory(); else if (t==='stats') loadStats(); else if (t==='lb') loadLeaderboard();
+});
 
 /* ================= LOGIN ================= */
 function showLogin(){
